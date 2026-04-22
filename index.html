@@ -506,7 +506,395 @@
   function resetAll() {
     if (!confirm('今日の記録をすべて削除しますか？')) return;
     foods = [];
-    save();
+    save();<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PFCトラッカー</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0e0f14; --surface: #16181f; --surface2: #1d2029; --border: #2a2d3a;
+      --text: #e8eaf2; --muted: #6b7080;
+      --p: #6ee7b7; --f: #fbbf24; --c: #818cf8; --cal: #f87171;
+      --p-dim: #064e3b; --f-dim: #451a03; --c-dim: #1e1b4b;
+      --radius: 16px; --radius-sm: 10px;
+    }
+    body { font-family: 'Noto Sans JP', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; padding: 24px 16px 60px; }
+    .container { max-width: 480px; margin: 0 auto; }
+    header { text-align: center; margin-bottom: 28px; }
+    header h1 { font-size: 1.6rem; font-weight: 700; letter-spacing: .04em; background: linear-gradient(135deg, var(--p), var(--c)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    header p { font-size: .8rem; color: var(--muted); margin-top: 4px; }
+    .section-title { font-size: .72rem; font-weight: 500; color: var(--muted); letter-spacing: .1em; text-transform: uppercase; margin-bottom: 10px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 18px; }
+    .tabs { display: flex; gap: 4px; background: var(--surface2); border-radius: var(--radius-sm); padding: 4px; margin-bottom: 18px; }
+    .tab { flex: 1; padding: 9px; border: none; background: none; color: var(--muted); font-family: 'Noto Sans JP', sans-serif; font-size: .82rem; font-weight: 500; border-radius: 8px; cursor: pointer; transition: all .2s; }
+    .tab.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .goal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .goal-item { display: flex; flex-direction: column; gap: 5px; }
+    .goal-item label { font-size: .7rem; color: var(--muted); font-weight: 500; letter-spacing: .06em; }
+    .goal-item input { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); font-family: 'DM Mono', monospace; font-size: 1rem; padding: 9px 11px; width: 100%; transition: border-color .2s; }
+    .goal-item input:focus { outline: none; border-color: var(--c); }
+    .summary-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 18px; display: flex; align-items: center; gap: 20px; }
+    .ring-wrap { position: relative; flex-shrink: 0; }
+    .ring-wrap svg { transform: rotate(-90deg); }
+    .ring-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: 'DM Mono', monospace; }
+    .ring-kcal { font-size: 1.3rem; font-weight: 500; color: var(--cal); }
+    .ring-label { font-size: .58rem; color: var(--muted); letter-spacing: .06em; }
+    .pfc-bars { flex: 1; display: flex; flex-direction: column; gap: 11px; }
+    .bar-row { display: flex; flex-direction: column; gap: 4px; }
+    .bar-meta { display: flex; justify-content: space-between; align-items: baseline; }
+    .bar-name { font-size: .7rem; font-weight: 500; }
+    .bar-val { font-family: 'DM Mono', monospace; font-size: .72rem; color: var(--muted); }
+    .bar-track { height: 6px; background: var(--surface2); border-radius: 99px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 99px; transition: width .5s cubic-bezier(.4,0,.2,1); }
+    .food-search-wrap { position: relative; margin-bottom: 10px; }
+    .food-search-wrap input { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); font-family: 'Noto Sans JP', sans-serif; font-size: .9rem; padding: 11px 76px 11px 14px; transition: border-color .2s; }
+    .food-search-wrap input:focus { outline: none; border-color: var(--c); }
+    .food-search-wrap input::placeholder { color: var(--muted); }
+    .ai-btn { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: linear-gradient(135deg,#4f46e5,#7c3aed); border: none; border-radius: 7px; color: #fff; font-size: .7rem; font-weight: 600; padding: 5px 10px; cursor: pointer; white-space: nowrap; transition: opacity .2s; }
+    .ai-btn:disabled { opacity: .5; cursor: not-allowed; }
+    .ai-status { font-size: .72rem; color: var(--muted); margin-bottom: 8px; min-height: 18px; }
+    .ai-status.loading { color: var(--c); }
+    .ai-status.error { color: var(--cal); }
+    .input-row { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .input-group { display: flex; flex-direction: column; gap: 5px; }
+    .input-group label { font-size: .68rem; color: var(--muted); font-weight: 500; }
+    .input-group input { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); font-family: 'DM Mono', monospace; font-size: .88rem; padding: 9px 10px; width: 100%; transition: border-color .2s; }
+    .input-group input:focus { outline: none; border-color: var(--c); }
+    .add-btn { width: 100%; padding: 12px; border-radius: var(--radius-sm); border: none; background: linear-gradient(135deg,#4f46e5,#7c3aed); color: #fff; font-family: 'Noto Sans JP', sans-serif; font-size: .9rem; font-weight: 500; cursor: pointer; transition: opacity .2s, transform .1s; }
+    .add-btn:active { transform: scale(.98); opacity: .85; }
+    .food-list { display: flex; flex-direction: column; gap: 8px; }
+    .food-item { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 11px 13px; display: flex; justify-content: space-between; align-items: center; animation: slideIn .25s ease; }
+    @keyframes slideIn { from { opacity:0; transform:translateY(-8px); } to { opacity:1; transform:translateY(0); } }
+    .food-info { flex: 1; }
+    .food-title { font-size: .86rem; font-weight: 500; margin-bottom: 4px; }
+    .food-pfc { display: flex; gap: 8px; font-family: 'DM Mono', monospace; font-size: .7rem; flex-wrap: wrap; }
+    .tag { padding: 2px 7px; border-radius: 99px; font-weight: 500; }
+    .tag-p { background: var(--p-dim); color: var(--p); }
+    .tag-f { background: var(--f-dim); color: var(--f); }
+    .tag-c { background: var(--c-dim); color: var(--c); }
+    .tag-kcal { color: var(--muted); font-size: .7rem; font-family: 'DM Mono',monospace; }
+    .del-btn { background: none; border: none; color: var(--muted); font-size: 1rem; cursor: pointer; padding: 4px 6px; border-radius: 6px; transition: color .2s, background .2s; line-height: 1; }
+    .del-btn:hover { color: var(--cal); background: rgba(248,113,113,.1); }
+    .empty { text-align: center; color: var(--muted); font-size: .82rem; padding: 24px 0; }
+    .reset-row { text-align: center; margin-top: 4px; }
+    .reset-btn { background: none; border: 1px solid var(--border); color: var(--muted); font-family: 'Noto Sans JP', sans-serif; font-size: .75rem; padding: 7px 18px; border-radius: 99px; cursor: pointer; transition: color .2s, border-color .2s; }
+    .reset-btn:hover { color: var(--cal); border-color: var(--cal); }
+    .week-grid { display: flex; flex-direction: column; gap: 10px; }
+    .week-day { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 13px 15px; }
+    .week-day-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .week-day-label { font-size: .82rem; font-weight: 500; }
+    .week-day-label.today { color: var(--c); }
+    .week-day-kcal { font-family: 'DM Mono', monospace; font-size: .78rem; color: var(--cal); }
+    .week-bars { display: flex; gap: 6px; }
+    .week-bar-wrap { flex: 1; }
+    .week-bar-label { font-size: .6rem; color: var(--muted); margin-bottom: 3px; font-family: 'DM Mono', monospace; }
+    .week-bar-track { height: 5px; background: var(--border); border-radius: 99px; overflow: hidden; }
+    .week-bar-fill { height: 100%; border-radius: 99px; }
+    .week-summary-title { font-size: .72rem; color: var(--muted); margin-bottom: 10px; letter-spacing: .06em; }
+    .week-totals { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; }
+    .week-total-item { text-align: center; }
+    .week-total-val { font-family: 'DM Mono', monospace; font-size: 1rem; font-weight: 500; }
+    .week-total-lbl { font-size: .6rem; color: var(--muted); margin-top: 2px; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>🥗 PFC トラッカー</h1>
+    <p>1日の栄養バランスを記録しよう</p>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('today')">今日</button>
+    <button class="tab" onclick="switchTab('week')">1週間</button>
+    <button class="tab" onclick="switchTab('goal')">目標設定</button>
+  </div>
+
+  <!-- TODAY -->
+  <div class="tab-panel active" id="panel-today">
+    <div class="summary-card">
+      <div class="ring-wrap">
+        <svg width="106" height="106" viewBox="0 0 106 106">
+          <circle cx="53" cy="53" r="44" fill="none" stroke="#1d2029" stroke-width="10"/>
+          <circle id="ringCircle" cx="53" cy="53" r="44" fill="none" stroke="var(--cal)" stroke-width="10" stroke-linecap="round" stroke-dasharray="276" stroke-dashoffset="276" style="transition:stroke-dashoffset .6s cubic-bezier(.4,0,.2,1)"/>
+        </svg>
+        <div class="ring-center">
+          <span class="ring-kcal" id="totalKcal">0</span>
+          <span class="ring-label">kcal</span>
+        </div>
+      </div>
+      <div class="pfc-bars">
+        <div class="bar-row">
+          <div class="bar-meta"><span class="bar-name" style="color:var(--p)">P タンパク質</span><span class="bar-val"><span id="totalP">0</span>g / <span id="dispGoalP">150</span>g</span></div>
+          <div class="bar-track"><div class="bar-fill" id="barP" style="width:0%;background:var(--p)"></div></div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-meta"><span class="bar-name" style="color:var(--f)">F 脂質</span><span class="bar-val"><span id="totalF">0</span>g / <span id="dispGoalF">65</span>g</span></div>
+          <div class="bar-track"><div class="bar-fill" id="barF" style="width:0%;background:var(--f)"></div></div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-meta"><span class="bar-name" style="color:var(--c)">C 炭水化物</span><span class="bar-val"><span id="totalC">0</span>g / <span id="dispGoalC">250</span>g</span></div>
+          <div class="bar-track"><div class="bar-fill" id="barC" style="width:0%;background:var(--c)"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <p class="section-title">食事を追加</p>
+    <div class="card">
+      <div class="food-search-wrap">
+        <input type="text" id="foodName" placeholder="食べたもの（例：鶏むね肉 100g）" onkeydown="if(event.key==='Enter')lookupFood()">
+        <button class="ai-btn" id="aiBtn" onclick="lookupFood()">AI検索</button>
+      </div>
+      <div class="ai-status" id="aiStatus"></div>
+      <div class="input-row">
+        <div class="input-group"><label>P(g)</label><input type="number" id="inP" placeholder="0" min="0" step="0.1"></div>
+        <div class="input-group"><label>F(g)</label><input type="number" id="inF" placeholder="0" min="0" step="0.1"></div>
+        <div class="input-group"><label>C(g)</label><input type="number" id="inC" placeholder="0" min="0" step="0.1"></div>
+        <div class="input-group"><label>kcal</label><input type="number" id="inKcal" placeholder="自動" min="0"></div>
+      </div>
+      <button class="add-btn" onclick="addFood()">＋ 追加する</button>
+    </div>
+
+    <p class="section-title">今日の食事記録</p>
+    <div class="card">
+      <div class="food-list" id="foodList"><p class="empty">まだ記録がありません</p></div>
+    </div>
+    <div class="reset-row"><button class="reset-btn" onclick="resetToday()">🗑 今日の記録をリセット</button></div>
+  </div>
+
+  <!-- WEEK -->
+  <div class="tab-panel" id="panel-week">
+    <div class="card" id="weekSummaryCard"></div>
+    <p class="section-title">過去7日間</p>
+    <div class="week-grid" id="weekGrid"></div>
+  </div>
+
+  <!-- GOAL -->
+  <div class="tab-panel" id="panel-goal">
+    <div class="card">
+      <div class="goal-grid">
+        <div class="goal-item"><label>🔥 カロリー (kcal)</label><input type="number" id="goalKcal" value="2000" min="0"></div>
+        <div class="goal-item"><label style="color:var(--p)">P タンパク質 (g)</label><input type="number" id="goalP" value="150" min="0"></div>
+        <div class="goal-item"><label style="color:var(--f)">F 脂質 (g)</label><input type="number" id="goalF" value="65" min="0"></div>
+        <div class="goal-item"><label style="color:var(--c)">C 炭水化物 (g)</label><input type="number" id="goalC" value="250" min="0"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORE = 'pfc_v2';
+let allData = {};
+let goals = { kcal: 2000, p: 150, f: 65, c: 250 };
+
+function todayKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+function load() {
+  try {
+    const d = JSON.parse(localStorage.getItem(STORE) || '{}');
+    if (d.allData) allData = d.allData;
+    if (d.goals) {
+      goals = d.goals;
+      document.getElementById('goalKcal').value = goals.kcal;
+      document.getElementById('goalP').value = goals.p;
+      document.getElementById('goalF').value = goals.f;
+      document.getElementById('goalC').value = goals.c;
+    }
+  } catch(e) {}
+}
+
+function save() {
+  goals = {
+    kcal: +document.getElementById('goalKcal').value || 2000,
+    p:    +document.getElementById('goalP').value    || 150,
+    f:    +document.getElementById('goalF').value    || 65,
+    c:    +document.getElementById('goalC').value    || 250,
+  };
+  localStorage.setItem(STORE, JSON.stringify({ allData, goals }));
+}
+
+function todayFoods() { return allData[todayKey()] || []; }
+
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', ['today','week','goal'][i] === name));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+  if (name === 'week') renderWeek();
+  if (name === 'today') updateSummary();
+}
+
+async function lookupFood() {
+  const name = document.getElementById('foodName').value.trim();
+  if (!name) return;
+  const btn = document.getElementById('aiBtn');
+  const status = document.getElementById('aiStatus');
+  btn.disabled = true;
+  status.className = 'ai-status loading';
+  status.textContent = '🔍 AIが栄養素を調べています...';
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 300,
+        messages: [{
+          role: 'user',
+          content: `「${name}」の一般的な栄養素を教えてください。JSONのみで返してください（説明不要）。形式: {"p": タンパク質g(数値), "f": 脂質g(数値), "c": 炭水化物g(数値), "kcal": カロリー(数値), "note": "補足(例:100gあたり)"}`
+        }]
+      })
+    });
+    const data = await res.json();
+    const text = data.content.map(i => i.text || '').join('');
+    const clean = text.replace(/```json|```/g, '').trim();
+    const json = JSON.parse(clean);
+    document.getElementById('inP').value = json.p ?? '';
+    document.getElementById('inF').value = json.f ?? '';
+    document.getElementById('inC').value = json.c ?? '';
+    document.getElementById('inKcal').value = json.kcal ?? '';
+    status.className = 'ai-status';
+    status.textContent = `✅ ${json.note || '栄養素を取得しました'}`;
+  } catch(e) {
+    status.className = 'ai-status error';
+    status.textContent = '⚠️ 取得できませんでした。手動で入力してください。';
+  }
+  btn.disabled = false;
+}
+
+function calcKcal(p, f, c) { return Math.round(p * 4 + f * 9 + c * 4); }
+
+function addFood() {
+  const name  = document.getElementById('foodName').value.trim() || '未入力';
+  const p     = parseFloat(document.getElementById('inP').value)    || 0;
+  const f     = parseFloat(document.getElementById('inF').value)    || 0;
+  const c     = parseFloat(document.getElementById('inC').value)    || 0;
+  const kcalInput = document.getElementById('inKcal').value;
+  const kcal  = kcalInput !== '' ? parseFloat(kcalInput) : calcKcal(p, f, c);
+  const key = todayKey();
+  if (!allData[key]) allData[key] = [];
+  allData[key].push({ id: Date.now(), name, p, f, c, kcal });
+  save(); renderList(); updateSummary();
+  document.getElementById('foodName').value = '';
+  ['inP','inF','inC','inKcal'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('aiStatus').textContent = '';
+}
+
+function deleteFood(id) {
+  const key = todayKey();
+  allData[key] = (allData[key] || []).filter(f => f.id !== id);
+  save(); renderList(); updateSummary();
+}
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function renderList() {
+  const el = document.getElementById('foodList');
+  const foods = todayFoods();
+  if (!foods.length) { el.innerHTML = '<p class="empty">まだ記録がありません</p>'; return; }
+  el.innerHTML = [...foods].reverse().map(food => `
+    <div class="food-item">
+      <div class="food-info">
+        <div class="food-title">${esc(food.name)}</div>
+        <div class="food-pfc">
+          <span class="tag tag-p">P ${food.p}g</span>
+          <span class="tag tag-f">F ${food.f}g</span>
+          <span class="tag tag-c">C ${food.c}g</span>
+          <span class="tag-kcal">${food.kcal} kcal</span>
+        </div>
+      </div>
+      <button class="del-btn" onclick="deleteFood(${food.id})">✕</button>
+    </div>
+  `).join('');
+}
+
+function updateSummary() {
+  const foods = todayFoods();
+  const g = goals;
+  const totP = foods.reduce((s,f) => s+f.p, 0);
+  const totF = foods.reduce((s,f) => s+f.f, 0);
+  const totC = foods.reduce((s,f) => s+f.c, 0);
+  const totK = foods.reduce((s,f) => s+f.kcal, 0);
+  document.getElementById('totalKcal').textContent = totK;
+  document.getElementById('totalP').textContent = totP.toFixed(1);
+  document.getElementById('totalF').textContent = totF.toFixed(1);
+  document.getElementById('totalC').textContent = totC.toFixed(1);
+  document.getElementById('dispGoalP').textContent = g.p;
+  document.getElementById('dispGoalF').textContent = g.f;
+  document.getElementById('dispGoalC').textContent = g.c;
+  const clamp = v => Math.min(100, Math.round(v));
+  document.getElementById('barP').style.width = clamp(totP/g.p*100) + '%';
+  document.getElementById('barF').style.width = clamp(totF/g.f*100) + '%';
+  document.getElementById('barC').style.width = clamp(totC/g.c*100) + '%';
+  document.getElementById('ringCircle').style.strokeDashoffset = 276 - 276 * Math.min(1, totK/g.kcal);
+}
+
+function renderWeek() {
+  const days = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(); d.setDate(d.getDate() - i);
+    const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    const label = i === 0 ? '今日' : `${d.getMonth()+1}/${d.getDate()}（${['日','月','火','水','木','金','土'][d.getDay()]}）`;
+    days.push({ key, label, isToday: i === 0, foods: allData[key] || [] });
+  }
+  const wP = days.reduce((s,d) => s + d.foods.reduce((a,f) => a+f.p, 0), 0);
+  const wF = days.reduce((s,d) => s + d.foods.reduce((a,f) => a+f.f, 0), 0);
+  const wC = days.reduce((s,d) => s + d.foods.reduce((a,f) => a+f.c, 0), 0);
+  const wK = days.reduce((s,d) => s + d.foods.reduce((a,f) => a+f.kcal, 0), 0);
+  document.getElementById('weekSummaryCard').innerHTML = `
+    <div class="week-summary-title">7日間の合計</div>
+    <div class="week-totals">
+      <div class="week-total-item"><div class="week-total-val" style="color:var(--cal)">${wK}</div><div class="week-total-lbl">kcal</div></div>
+      <div class="week-total-item"><div class="week-total-val" style="color:var(--p)">${wP.toFixed(0)}g</div><div class="week-total-lbl">タンパク質</div></div>
+      <div class="week-total-item"><div class="week-total-val" style="color:var(--f)">${wF.toFixed(0)}g</div><div class="week-total-lbl">脂質</div></div>
+      <div class="week-total-item"><div class="week-total-val" style="color:var(--c)">${wC.toFixed(0)}g</div><div class="week-total-lbl">炭水化物</div></div>
+    </div>`;
+  const g = goals;
+  document.getElementById('weekGrid').innerHTML = days.map(day => {
+    const p = day.foods.reduce((s,f) => s+f.p, 0);
+    const f = day.foods.reduce((s,f) => s+f.f, 0);
+    const c = day.foods.reduce((s,f) => s+f.c, 0);
+    const k = day.foods.reduce((s,f) => s+f.kcal, 0);
+    const clamp = v => Math.min(100, Math.round(v));
+    return `<div class="week-day">
+      <div class="week-day-header">
+        <span class="week-day-label ${day.isToday ? 'today' : ''}">${day.label}</span>
+        <span class="week-day-kcal">${k} kcal</span>
+      </div>
+      <div class="week-bars">
+        <div class="week-bar-wrap"><div class="week-bar-label" style="color:var(--p)">P ${p.toFixed(0)}g</div><div class="week-bar-track"><div class="week-bar-fill" style="width:${clamp(p/g.p*100)}%;background:var(--p)"></div></div></div>
+        <div class="week-bar-wrap"><div class="week-bar-label" style="color:var(--f)">F ${f.toFixed(0)}g</div><div class="week-bar-track"><div class="week-bar-fill" style="width:${clamp(f/g.f*100)}%;background:var(--f)"></div></div></div>
+        <div class="week-bar-wrap"><div class="week-bar-label" style="color:var(--c)">C ${c.toFixed(0)}g</div><div class="week-bar-track"><div class="week-bar-fill" style="width:${clamp(c/g.c*100)}%;background:var(--c)"></div></div></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function resetToday() {
+  if (!confirm('今日の記録をすべて削除しますか？')) return;
+  allData[todayKey()] = [];
+  save(); renderList(); updateSummary();
+}
+
+['goalKcal','goalP','goalF','goalC'].forEach(id => {
+  document.getElementById(id).addEventListener('input', () => { save(); updateSummary(); });
+});
+
+load(); renderList(); updateSummary();
+</script>
+</body>
+</html>
+
     renderList();
     updateSummary();
   }
